@@ -100,6 +100,25 @@ if(vw){
   im.addEventListener("pointerdown",e=>{x0=e.clientX});im.addEventListener("pointerup",e=>{const d=e.clientX-x0;if(x0!==null&&Math.abs(d)>50)put(at+(d<0?1:-1));x0=null});im.draggable=false;im.style.touchAction="pan-y";
 }
 
+// Work heading: a block lands for each project while its status counts up, then every project is named in turn
+const tk=$("#tracker");
+if(tk&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+  const bl=$$(".blocks i",tk),now=$(".now",tk),[sp,a,sm]=now.children,cols=$$(".tri>div",tk).map(d=>({d,s:$("dt",d).textContent,f:$("dd",d)})),GAP=95,ease="cubic-bezier(.16,1,.3,1)";
+  let k=-1,timer=0,seen=false,over=false,ready=false;
+  const rise=(e,delay)=>e.animate([{opacity:0,transform:"translateY(40px)"},{opacity:1,transform:"none"}],{duration:750,delay,easing:ease,fill:"backwards"});
+  rise($("h1",tk),0);rise($(".lead",tk),120);rise($(".tri",tk),220);
+  cols.forEach(c=>{c.f.setAttribute("aria-label",c.f.textContent);c.f.textContent="0"});now.style.opacity=0;
+  bl.forEach((b,i)=>{b.animate([{opacity:0,transform:"translateY(-90px)"},{opacity:1,transform:"none"}],{duration:620,delay:400+i*GAP,easing:"cubic-bezier(.3,1.35,.5,1)",fill:"backwards"});
+    setTimeout(()=>{const c=cols.find(c=>c.s===b.dataset.s);c.f.textContent=+c.f.textContent+1},620+i*GAP)});
+  const show=()=>{const d=bl[k].dataset;bl.forEach((b,i)=>b.classList.toggle("on",i===k));cols.forEach(c=>c.d.classList.toggle("on",c.s===d.s));sp.textContent=d.s;a.textContent=d.t;a.href=d.u;sm.textContent=d.p;now.style.opacity="";
+    now.animate([{opacity:0,transform:"translateY(14px)"},{opacity:1,transform:"none"}],{duration:420,easing:ease})};
+  const step=()=>{if(over||now.contains(document.activeElement)){timer=setTimeout(step,400);return}k=(k+1)%bl.length;show();timer=setTimeout(step,2600)};
+  const wake=()=>{clearTimeout(timer);if(ready&&seen)timer=setTimeout(step,k<0?0:1200)};
+  setTimeout(()=>{ready=true;tk.classList.add("live");wake()},1100+bl.length*GAP);
+  new IntersectionObserver(l=>{const s=l.at(-1).isIntersecting;if(s!==seen){seen=s;wake()}},{threshold:.25}).observe(tk);
+  tk.addEventListener("pointerenter",e=>{over=e.pointerType==="mouse"});tk.addEventListener("pointerleave",()=>{over=false});
+}
+
 // Work tracker filters, kept in the address so a view can be shared
 const wf=$("#wf");
 if(wf){

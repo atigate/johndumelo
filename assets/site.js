@@ -90,13 +90,14 @@ if(path&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
 // Gallery: open photos in a full-screen viewer. Without it, the links simply open the large image
 const vw=$("#view");
 if(vw){
-  let set=[],at=0,x0=null;const im=$("img",vw);
+  let set=[],at=0,x0=null,from=null;const im=$("img",vw);
   const put=i=>{at=(i+set.length)%set.length;const a=set[at],d=a.dataset;im.src=a.href;im.width=d.w;im.height=d.h;im.alt=$("img",a).alt;$("h3",vw).textContent=d.title;$("p",vw).textContent=d.where;const c=$(".cap a",vw);c.href=d.src;c.textContent="Photo from "+d.by;
     new Image().src=set[(at+1)%set.length].href};
   $$(".mosaic a,.shots a").forEach(a=>a.addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();set=$$("li:not([hidden]) a",a.closest("ul"));put(set.indexOf(a));vw.showModal();$(".next",vw).focus()}));
   $(".prev",vw).addEventListener("click",()=>put(at-1));$(".next",vw).addEventListener("click",()=>put(at+1));$(".shut",vw).addEventListener("click",()=>vw.close());
   vw.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")put(at-1);if(e.key==="ArrowRight")put(at+1)});
-  vw.addEventListener("close",()=>set[at]?.focus());
+  vw.addEventListener("close",()=>{from?from.focus({preventScroll:true}):set[at]?.focus();from=null});
+  const pile=$(".pile");pile?.addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;const a=$$(".shots a").find(a=>a.getAttribute("href")===pile.getAttribute("href"));if(!a)return;e.preventDefault();if(a.closest("li").hidden)$('[data-kind=""]').click();a.click();from=pile});
   im.addEventListener("pointerdown",e=>{x0=e.clientX});im.addEventListener("pointerup",e=>{const d=e.clientX-x0;if(x0!==null&&Math.abs(d)>50)put(at+(d<0?1:-1));x0=null});im.draggable=false;im.style.touchAction="pan-y";
 }
 
@@ -117,6 +118,23 @@ if(tk&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
   setTimeout(()=>{ready=true;tk.classList.add("live");wake()},1100+bl.length*GAP);
   new IntersectionObserver(l=>{const s=l.at(-1).isIntersecting;if(s!==seen){seen=s;wake()}},{threshold:.25}).observe(tk);
   tk.addEventListener("pointerenter",e=>{over=e.pointerType==="mouse"});tk.addEventListener("pointerleave",()=>{over=false});
+}
+
+// Gallery heading: prints are dealt onto a pile, then the top one slides to the back every few seconds
+const pr=$("#prints");
+if(pr&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+  const pile=$(".pile",pr),im=$$(".deck img",pr),cap=$("b",pile),sub=$("small",pile),ease="cubic-bezier(.16,1,.3,1)",N=im.length;let top=0,timer=0,seen=false,over=false,ready=false;
+  const up=(e,delay=0,duration=750)=>e.animate([{opacity:0,transform:"translateY(34px)"},{opacity:1,transform:"none"}],{duration,delay,easing:ease,fill:"backwards"});
+  up($("h1",pr));up($(".lead",pr),120);
+  im.forEach((m,i)=>m.animate([{opacity:0,transform:`translate(${i%2?-60:90}%,-70%) rotate(${i%2?-24:22}deg)`},{opacity:1,offset:.4},{}],{duration:800,delay:200+(N-1-i)*150,easing:"cubic-bezier(.2,.9,.25,1)",fill:"backwards"}));
+  [cap,sub].forEach(e=>up(e,300+N*150));setTimeout(()=>{ready=true;wake()},1000+N*150);
+  const step=()=>{if(over||pile.matches(":focus-visible")||$("#view")?.open){timer=setTimeout(step,400);return}
+    const m=im[top],was=getComputedStyle(m).transform;top=(top+1)%N;im.forEach((x,i)=>x.style.setProperty("--k",(i-top+N)%N));
+    m.style.zIndex=20;m.animate([{transform:was},{transform:"translate(78%,-8%) rotate(13deg)",offset:.48},{}],{duration:900,easing:"ease-in-out"});setTimeout(()=>{m.style.zIndex=""},430);
+    const d=im[top].dataset;pile.setAttribute("href",d.u);cap.textContent=d.t;sub.textContent=d.p;up(cap,0,450);up(sub,60,450);timer=setTimeout(step,3600)};
+  const wake=()=>{clearTimeout(timer);if(ready&&seen)timer=setTimeout(step,2200)};
+  new IntersectionObserver(l=>{const s=l.at(-1).isIntersecting;if(s!==seen){seen=s;wake()}},{threshold:.25}).observe(pr);
+  pile.addEventListener("pointerenter",e=>{over=e.pointerType==="mouse"});pile.addEventListener("pointerleave",()=>{over=false});
 }
 
 // Work tracker filters, kept in the address so a view can be shared

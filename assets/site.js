@@ -137,6 +137,24 @@ if(pr&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
   pile.addEventListener("pointerenter",e=>{over=e.pointerType==="mouse"});pile.addEventListener("pointerleave",()=>{over=false});
 }
 
+// News heading: the page spins in like an old newsreel, then turns to the next headline
+const ps=$("#press");
+if(ps&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+  const sh=$$(".sheet",ps),tick=$$(".ticks i",ps),ease="cubic-bezier(.16,1,.3,1)";let k=0,timer=0,seen=false,over=false,ready=false;
+  sh.forEach(s=>{const b=$("b",s),t=b.textContent;b.setAttribute("aria-label",t);b.setAttribute("role","text");b.replaceChildren(...t.split(" ").flatMap((w,i)=>{const e=document.createElement("span");e.textContent=w;return i?[" ",e]:[e]}))});
+  const up=(e,delay)=>e.animate([{opacity:0,transform:"translateY(34px)"},{opacity:1,transform:"none"}],{duration:750,delay,easing:ease,fill:"backwards"});
+  const words=(s,delay)=>$$("b span",s).forEach((w,i)=>w.animate([{opacity:0,transform:"translateY(.5em)"},{opacity:1,transform:"none"}],{duration:420,delay:delay+i*55,easing:ease,fill:"backwards"}));
+  up($("h1",ps),0);up($(".lead",ps),120);
+  $(".paper",ps).animate([{opacity:0,transform:"rotate(-400deg) scale(.08)"},{opacity:1,offset:.3},{transform:"none"}],{duration:1150,delay:150,easing:"cubic-bezier(.2,.75,.25,1)",fill:"backwards"});words(sh[0],1000);
+  setTimeout(()=>{ready=true;wake()},1900);
+  const step=()=>{if(over||$(".paper",ps).contains(document.activeElement)){timer=setTimeout(step,400);return}
+    const a=sh[k];k=(k+1)%sh.length;const b=sh[k];a.classList.remove("on");a.classList.add("out");b.classList.add("on");tick.forEach((t,i)=>t.classList.toggle("on",i===k));words(b,330);
+    a.animate([{transform:"none",filter:"brightness(1)"},{transform:"rotateY(-92deg)",filter:"brightness(.72)"}],{duration:720,easing:"cubic-bezier(.5,0,.6,1)"}).finished.finally(()=>a.classList.remove("out"));timer=setTimeout(step,4600)};
+  const wake=()=>{clearTimeout(timer);if(ready&&seen)timer=setTimeout(step,2800)};
+  new IntersectionObserver(l=>{const s=l.at(-1).isIntersecting;if(s!==seen){seen=s;wake()}},{threshold:.25}).observe(ps);
+  ps.addEventListener("pointerenter",e=>{over=e.pointerType==="mouse"});ps.addEventListener("pointerleave",()=>{over=false});
+}
+
 // Work tracker filters, kept in the address so a view can be shared
 const wf=$("#wf");
 if(wf){

@@ -57,6 +57,49 @@ if(hero){
   if(calm)label();put();wake();
 }
 
+// Election results: slide in once, then count up again every 4 seconds while on screen
+const ta=$("#tally");
+if(ta&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+  const EVERY=4000,COUNT=1700,GAP=90;let seen=false,start=0,over=false,raf=0;
+  const items=[$(".fig",ta),...$$(".bar i",ta)].map((box,i)=>{
+    const text=box.textContent.trim(),say=document.createElement("b"),show=document.createElement("span");
+    say.textContent=text;show.textContent=text;show.setAttribute("aria-hidden","true");box.classList.add("num");box.replaceChildren(say,show);
+    return{show,box,to:+text.replace(/\D/g,""),width:i?parseFloat(box.style.width):0,late:i*GAP}});
+  $$(".stack>*",ta).forEach((e,i)=>{e.classList.add("rise");e.style.setProperty("--n",i)});
+  $$(".two>:last-child>*",ta).forEach((e,i)=>{e.classList.add("from");e.style.setProperty("--n",i+1)});
+  ta.classList.add("wait");
+  const paint=t=>items.forEach(o=>{const p=Math.max(0,Math.min(1,(t-o.late)/COUNT)),e=1-(1-p)**4;o.show.textContent=Math.round(o.to*e).toLocaleString("en-GB");if(o.width)o.box.style.width=o.width*e+"%"});
+  const end=COUNT+GAP*items.length;
+  const tick=now=>{raf=0;if(!seen)return;let t=now-start;if(t>=EVERY&&!over){start=now;t=0}paint(Math.max(0,Math.min(t,end)));raf=requestAnimationFrame(tick)};
+  paint(0);
+  new IntersectionObserver(l=>{seen=l.at(-1).isIntersecting;if(seen){ta.classList.remove("wait");if(!raf){start=performance.now();raf=requestAnimationFrame(tick)}}else{cancelAnimationFrame(raf);raf=0;if(!ta.classList.contains("wait"))paint(end)}},{threshold:.3}).observe(ta);
+  ta.addEventListener("pointerenter",e=>{over=e.pointerType==="mouse"});ta.addEventListener("pointerleave",()=>{over=false});
+}
+
+// Story heading: class, set, farm, Parliament, each lighting up its part of the sentence
+const path=$("#path");
+if(path&&!matchMedia("(prefers-reduced-motion:reduce)").matches){
+  const roll=$(".roll",path),goal=$(".goal",path),marks=$$("mark",path),words=["class","set","farm"],HOLD=[1900,1900,1900,4600];let k=-1,timer=0,shown=false,over=false;
+  const swap=w=>{if(roll.textContent===w)return;const o={duration:260,easing:"cubic-bezier(.4,0,.2,1)",fill:"forwards"};
+    roll.animate([{transform:"none",opacity:1},{transform:"translateY(-.35em)",opacity:0}],o).finished.then(()=>{roll.textContent=w;roll.animate([{transform:"translateY(.4em)",opacity:0},{transform:"none",opacity:1}],{...o,duration:420,easing:"cubic-bezier(.16,1,.3,1)"})}).catch(()=>{})};
+  const step=()=>{if(over){timer=setTimeout(step,400);return}k=(k+1)%4;marks.forEach((m,i)=>m.classList.toggle("on",i===k));goal.classList.toggle("on",k===3);swap(words[k]||"set");timer=setTimeout(step,HOLD[k])};
+  new IntersectionObserver(l=>{const now=l.at(-1).isIntersecting;if(now===shown)return;shown=now;clearTimeout(timer);if(shown){k=-1;timer=setTimeout(step,700)}},{threshold:.4}).observe(path);
+  path.addEventListener("pointerenter",e=>{over=e.pointerType==="mouse"});path.addEventListener("pointerleave",()=>{over=false});
+}
+
+// Gallery: open photos in a full-screen viewer. Without it, the links simply open the large image
+const vw=$("#view");
+if(vw){
+  let set=[],at=0,x0=null;const im=$("img",vw);
+  const put=i=>{at=(i+set.length)%set.length;const a=set[at],d=a.dataset;im.src=a.href;im.width=d.w;im.height=d.h;im.alt=$("img",a).alt;$("h3",vw).textContent=d.title;$("p",vw).textContent=d.where;const c=$(".cap a",vw);c.href=d.src;c.textContent="Photo from "+d.by;
+    new Image().src=set[(at+1)%set.length].href};
+  $$(".mosaic a,.shots a").forEach(a=>a.addEventListener("click",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();set=$$("li:not([hidden]) a",a.closest("ul"));put(set.indexOf(a));vw.showModal();$(".next",vw).focus()}));
+  $(".prev",vw).addEventListener("click",()=>put(at-1));$(".next",vw).addEventListener("click",()=>put(at+1));$(".shut",vw).addEventListener("click",()=>vw.close());
+  vw.addEventListener("keydown",e=>{if(e.key==="ArrowLeft")put(at-1);if(e.key==="ArrowRight")put(at+1)});
+  vw.addEventListener("close",()=>set[at]?.focus());
+  im.addEventListener("pointerdown",e=>{x0=e.clientX});im.addEventListener("pointerup",e=>{const d=e.clientX-x0;if(x0!==null&&Math.abs(d)>50)put(at+(d<0?1:-1));x0=null});im.draggable=false;im.style.touchAction="pan-y";
+}
+
 // Work tracker filters, kept in the address so a view can be shared
 const wf=$("#wf");
 if(wf){
@@ -73,7 +116,7 @@ if(wf){
 
 // Story chapters
 const chips=$$("[data-kind]");
-chips.forEach(c=>c.addEventListener("click",()=>{chips.forEach(x=>x.setAttribute("aria-pressed",x===c));$$(".line li").forEach(l=>l.hidden=c.dataset.kind&&!l.classList.contains(c.dataset.kind))}));
+chips.forEach(c=>c.addEventListener("click",()=>{chips.forEach(x=>x.setAttribute("aria-pressed",x===c));$$(".line li,.shots li").forEach(l=>l.hidden=c.dataset.kind&&!l.classList.contains(c.dataset.kind))}));
 
 // Letter composer: builds an email in the visitor's own mail app, nothing is sent or stored here
 const wr=$("#write");
